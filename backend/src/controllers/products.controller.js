@@ -21,13 +21,13 @@ exports.getProductById = (req, res) => {
     }
 
     const details = characteristics.find(d => d.id_product === productId);
-    const reviewData = reviews.find(r => r.id_product === productId);
+    const productReviews = reviews.filter(review => review.id_product === productId);
 
     const mergedProduct = {
         ...product,
         desc: details?.desc || '',
         characteristics: details?.characteristics || [],
-        reviews: reviewData?.reviews_product || [],
+        reviews: productReviews || [],
         average_raiting: calculateAverageRating(productId, reviews)
     };
 

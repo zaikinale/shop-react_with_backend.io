@@ -1,12 +1,16 @@
 // src/utils/rating.js
-function calculateAverageRating(productId, reviewsData) {
-    const reviewEntry = reviewsData.find(entry => entry.id_product === productId);
-    const reviews = reviewEntry?.reviews_product || [];
 
-    if (reviews.length === 0) return 0;
+function calculateAverageRating(productId, reviewsArray) {
+    if (!Array.isArray(reviewsArray)) return 0;
 
-    const validRatings = reviews
-        .map(r => r.raiting)
+    const productReviews = reviewsArray.filter(
+        review => review.id_product === productId
+    );
+
+    if (productReviews.length === 0) return 0;
+
+    const validRatings = productReviews
+        .map(review => review.raiting)
         .filter(r => typeof r === 'number' && !isNaN(r));
 
     if (validRatings.length === 0) return 0;
