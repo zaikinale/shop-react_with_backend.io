@@ -1,0 +1,196 @@
+import { useState, useEffect } from 'react';
+import './App.css';
+import Main from './pages/Main/index.jsx';
+import Profile from './pages/Profile/index.jsx';
+import Saved from './pages/Saved/index.jsx';
+import Basket from './pages/Basket/index.jsx';
+import Catalog from './pages/Catalog/index.jsx';
+import ProductDetail from './pages/ProductDetail/index.jsx';
+
+import Header from './components/Header/index.jsx';
+import Navigation from './components/Navigation/index.jsx';
+import Login from './components/Login/index.jsx';
+
+import { BrowserRouter, Route, Routes } from 'react-router';
+import { useDispatch } from 'react-redux';
+import { SearchProvider, useSearch } from './context/SearchContext.jsx';
+
+import LogoIcon from './assets/media/logo_xp.jpeg';
+
+function App() {
+  const dispatch = useDispatch();
+  const [fastSearchStrings, setFastSearchStrings] = useState([]);
+  const [isSettingsActive, setIsSettingsActive] = useState(false);
+  const [person, setPerson] = useState([]);
+  const [isLogin, setIsLogin] = useState(false);
+
+  const apiUrl = import.meta.env.VITE_API_URL;
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        // const res = await fetch('http://noxer-test.ru/webapp/api/products/on_main');
+        const res = await fetch(`${apiUrl}/api/products/all`);
+  
+        const data = await res.json();
+  
+        dispatch({ type: 'SET_CARDS', payload: data.products || [] });
+        dispatch({ type: 'SET_TYPES', payload: data.categories || [] });
+  
+        if (data.special_project_parameters_json?.fast_search_strings?.parameters_list) {
+          setFastSearchStrings(data.special_project_parameters_json.fast_search_strings.parameters_list);
+        } else {
+          setFastSearchStrings([]);
+        }
+  
+      } catch (e) {
+        console.warn('Не удалось загрузить данные с сервера. Используем локальные...', e);
+  
+        try {
+          const localRes = await fetch('/data.json');
+          const localData = await localRes.json();
+  
+          dispatch({ type: 'SET_CARDS', payload: localData.products || [] });
+          dispatch({ type: 'SET_TYPES', payload: localData.categories || [] });
+  
+          if (localData.special_project_parameters_json?.fast_search_strings?.parameters_list) {
+            setFastSearchStrings(localData.special_project_parameters_json.fast_search_strings.parameters_list);
+          } else {
+            setFastSearchStrings([]);
+          }
+  
+        } catch (localError) {
+          console.error('Не удалось загрузить локальные данные:', localError);
+          dispatch({ type: 'SET_CARDS', payload: [] });
+          dispatch({ type: 'SET_TYPES', payload: [] });
+          setFastSearchStrings([]);
+        }
+      }
+    };
+  
+    loadData();
+  }, [apiUrl, dispatch]);
+
+  useEffect(() => {
+    const savedPerson = localStorage.getItem('person');
+    if (savedPerson) {
+      try {
+        const parsedPerson = JSON.parse(savedPerson);
+        setPerson(parsedPerson);
+        if (parsedPerson.length > 0) {
+          setIsLogin(true);
+        }
+      } catch (e) {
+        console.error('Ошибка при загрузке данных из localStorage:', e);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (person.length > 0) {
+      setIsLogin(true);
+    } else {
+      setIsLogin(false);
+    }
+  }, [person]);
+
+  const handleSaveUser = (email, password) => {
+    const updatedPerson = [{ email, password }];
+    setPerson(updatedPerson);
+    localStorage.setItem('person', JSON.stringify(updatedPerson));
+  };
+
+  function NavigationToggle() {
+    const { isSearchActive } = useSearch();
+    return !isSearchActive ? <Navigation /> : null;
+  }
+
+  function BlurredRoute({ children }) {
+    return (
+      <div className={isSettingsActive ? 'contentBlur' : ''}>
+        {children}
+      </div>
+    );
+  }
+
+  function LoginRoute({ children }) {
+    return isLogin ? children : <Login onSaveUser={handleSaveUser} />;
+  }
+
+  return (
+    <BrowserRouter>
+        <SearchProvider>
+            <Header
+                isSettingsActive={isSettingsActive}
+                setIsSettingsActive={setIsSettingsActive}
+            />
+
+            <Routes>
+                <Route
+                    index
+                    element={
+                        <BlurredRoute>
+                            <Main fastSearchStrings={fastSearchStrings} />
+                        </BlurredRoute>
+                    }
+                />
+
+                <Route
+                    path="product/:id"
+                    element={
+                        <BlurredRoute>
+                            <ProductDetail />
+                        </BlurredRoute>
+                    }
+                />
+
+                <Route
+                    path="catalog"
+                    element={
+                        <BlurredRoute>
+                            <Catalog />
+                        </BlurredRoute>
+                    }
+                />
+
+                <Route
+                    path="saved"
+                    element={
+                      <LoginRoute>
+                        <BlurredRoute>
+                          <Saved />
+                        </BlurredRoute>
+                      </LoginRoute>
+                    }
+                />
+
+                <Route
+                    path="basket"
+                    element={
+                        <LoginRoute>
+                          <BlurredRoute>
+                            <Basket />
+                          </BlurredRoute>
+                        </LoginRoute>
+                    }
+                />
+
+                <Route
+                    path="profile"
+                    element={
+                        <LoginRoute>
+                          <BlurredRoute>
+                            <Profile person={person} setPerson={setPerson} />
+                          </BlurredRoute>
+                        </LoginRoute>
+                    }
+                />
+            </Routes>
+
+            <NavigationToggle />
+        </SearchProvider>
+    </BrowserRouter>
+  );
+}
+
+export default App;
